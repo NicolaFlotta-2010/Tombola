@@ -1,0 +1,1152 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>La Tombola</title>
+    <!-- Tailwind CSS per uno styling moderno e reattivo -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome per le icone -->
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
+    />
+    <!-- QRCode.js per generazione dinamica QR -->
+    <script src="/js/qrcode.min.js"></script>
+    <!-- Google Fonts per un tocco festivo e leggibile -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&family=Outfit:wght@400;600;800&display=swap"
+      rel="stylesheet"
+    />
+
+    <style>
+      body {
+        font-family: "Outfit", sans-serif;
+        background: linear-gradient(
+          135deg,
+          #0f172a 0%,
+          #1e1b4b 50%,
+          #310e13 100%
+        );
+        color: #f8fafc;
+        min-height: 100vh;
+      }
+
+      .title-font {
+        font-family: "Fredoka", cursive;
+      }
+
+      /* Effetti 3D e Texture per la griglia del Tabellone */
+      .board-grid {
+        display: grid;
+        grid-template-columns: repeat(10, minmax(0, 1fr));
+        grid-template-rows: repeat(9, minmax(0, 1fr));
+        gap: 6px;
+        width: 100%;
+        height: 100%;
+      }
+
+      .num-cell {
+        transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+        user-select: none;
+      }
+
+      .num-cell.drawn {
+        background: linear-gradient(135deg, #e11d48 0%, #be123c 100%);
+        color: #ffffff;
+        box-shadow:
+          0 0 12px rgba(225, 29, 72, 0.6),
+          inset 0 2px 4px rgba(255, 255, 255, 0.4);
+        transform: scale(1.03);
+      }
+
+      .num-cell.last-drawn {
+        animation: pulse-gold 1.5s infinite alternate;
+        background: linear-gradient(
+          135deg,
+          #f59e0b 0%,
+          #d97706 100%
+        ) !important;
+        color: #111827 !important;
+        font-weight: 800;
+      }
+
+      @keyframes pulse-gold {
+        0% {
+          box-shadow:
+            0 0 0 0 rgba(245, 158, 11, 0.7),
+            0 0 15px rgba(245, 158, 11, 0.9);
+          transform: scale(1.08);
+        }
+        100% {
+          box-shadow:
+            0 0 0 12px rgba(245, 158, 11, 0),
+            0 0 25px rgba(245, 158, 11, 1);
+          transform: scale(1.12);
+        }
+      }
+
+      /* Styling Cartella */
+      .card-grid {
+        display: grid;
+        grid-template-columns: repeat(9, minmax(0, 1fr));
+        gap: 4px;
+        background-color: #fdfbf7;
+        border: 4px solid #b91c1c;
+        border-radius: 12px;
+        padding: 8px;
+        box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
+      }
+
+      .card-cell {
+        aspect-ratio: 1.2;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 700;
+        border-radius: 6px;
+        font-size: 1.1rem;
+        cursor: pointer;
+        position: relative;
+        user-select: none;
+        transition: transform 0.15s ease;
+      }
+
+      .card-cell.filled {
+        background-color: #ffffff;
+        color: #1e293b;
+        border: 1px solid #cbd5e1;
+        box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.1);
+      }
+
+      .card-cell.empty {
+        background-color: #f1f5f9;
+        background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+        background-size: 8px 8px;
+      }
+
+      /* Fagiolino/Segnalino sulla cartella: piccolo e in un angolo,
+           così il numero selezionato resta leggibile senza togliere il segnalino */
+      .card-cell.marked {
+        background-color: #dcfce7;
+        color: #14532d;
+        border-color: #86efac;
+      }
+
+      .card-cell.marked::after {
+        content: "";
+        position: absolute;
+        right: 3px;
+        bottom: 3px;
+        width: 22%;
+        height: 22%;
+        background: radial-gradient(circle at 30% 30%, #22c55e, #15803d);
+        border-radius: 50%;
+        box-shadow:
+          0 2px 3px rgba(0, 0, 0, 0.35),
+          inset 0 1px 1px rgba(255, 255, 255, 0.5);
+        animation: popIn 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      }
+
+      @keyframes popIn {
+        0% {
+          transform: scale(0);
+        }
+        100% {
+          transform: scale(1);
+        }
+      }
+
+      /* Modalitá Notte/Neve leggera */
+      .snow-bg {
+        background-image:
+          radial-gradient(2px 2px at 20px 30px, #ffffff, rgba(0, 0, 0, 0)),
+          radial-gradient(2px 2px at 40px 70px, #ffffff, rgba(0, 0, 0, 0)),
+          radial-gradient(1.5px 1.5px at 90px 40px, #ffffff, rgba(0, 0, 0, 0));
+        background-repeat: repeat;
+        background-size: 200px 200px;
+      }
+
+      /* Custom Scrollbar */
+      ::-webkit-scrollbar {
+        width: 8px;
+        height: 8px;
+      }
+      ::-webkit-scrollbar-track {
+        background: rgba(15, 23, 42, 0.6);
+      }
+      ::-webkit-scrollbar-thumb {
+        background: #475569;
+        border-radius: 4px;
+      }
+      ::-webkit-scrollbar-thumb:hover {
+        background: #64748b;
+      }
+    </style>
+  </head>
+  <body class="snow-bg min-h-screen flex flex-col">
+    <main id="main-layout" class="flex flex-1 min-h-0">
+      <!-- SEZIONE SINISTRA: Tabellone a tutto schermo -->
+      <section id="host-section" class="flex-1 min-w-0 p-3 flex">
+        <!-- Griglia 90 Numeri -->
+        <div id="board" class="board-grid flex-1">
+          <!-- Generato via JS -->
+        </div>
+      </section>
+
+      <!-- SEZIONE DESTRA: Striscia con numero estratto, ultimi numeri e tasti -->
+      <aside
+        id="control-strip"
+        class="w-80 shrink-0 border-l border-slate-800/60 overflow-y-auto p-4 flex flex-col gap-5"
+      >
+        <!-- Numero Estratto In Evidenza -->
+        <div class="flex flex-col items-center">
+          <div
+            id="big-number-display"
+            class="w-40 h-40 rounded-2xl bg-gradient-to-br from-amber-400 via-amber-500 to-amber-600 text-slate-950 flex flex-col items-center justify-center text-6xl font-extrabold shadow-2xl border-4 border-amber-200/50 transition-all duration-300"
+          >
+            <span id="current-number">--</span>
+          </div>
+
+          <div class="mt-3 text-center">
+            <div class="text-sm font-bold text-slate-200">
+              Estratti:
+              <span id="drawn-count" class="text-amber-400 font-extrabold"
+                >0</span
+              >
+              / 90
+            </div>
+            <div class="text-xs text-slate-400 mt-0.5">
+              Rimanenti:
+              <span id="remaining-count" class="text-slate-300">90</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Ultimi Estratti -->
+        <div id="history-panel">
+          <h3
+            class="text-sm font-bold title-font text-slate-300 mb-2 flex items-center gap-2"
+          >
+            <i class="fas fa-history text-amber-400"></i>Ultimi Estratti
+          </h3>
+          <div
+            id="history-list"
+            class="flex flex-wrap items-center gap-2 min-h-[44px]"
+          >
+            <span class="text-xs text-slate-500 italic"
+              >Nessun numero ancora estratto</span
+            >
+          </div>
+        </div>
+
+        <!-- Tasti -->
+        <div class="flex flex-col gap-3 mt-auto">
+          <button
+            id="draw-btn"
+            onclick="drawNumber()"
+            class="px-6 py-4 bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-500 hover:to-amber-500 active:scale-95 text-white font-extrabold text-lg rounded-xl shadow-lg shadow-rose-950/50 border border-rose-400/30 transition-all flex items-center justify-center gap-3"
+          >
+            <i class="fas fa-hand-pointer text-xl"></i>
+            <span>ESTRAI NUMERO</span>
+          </button>
+
+          <button
+            id="auto-btn"
+            onclick="toggleAutoDraw()"
+            class="px-5 py-3 bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 font-semibold rounded-xl border border-slate-700 transition flex items-center justify-center gap-2"
+          >
+            <i id="auto-icon" class="fas fa-play text-emerald-400"></i>
+            <span id="auto-text">Auto</span>
+          </button>
+
+          <div
+            id="auto-speed-container"
+            class="flex items-center justify-between gap-2 text-xs text-slate-400"
+          >
+            <span>Intervallo Automatico:</span>
+            <select
+              id="auto-speed"
+              class="bg-slate-800 text-slate-200 border border-slate-700 rounded px-2 py-1 focus:outline-none focus:border-amber-500"
+            >
+              <option value="5000">5 Secondi</option>
+              <option value="3000" selected>3 Secondi</option>
+              <option value="2000">2 Secondi</option>
+              <option value="1000">1 Secondo</option>
+            </select>
+          </div>
+
+          <button
+            onclick="confirmReset()"
+            class="px-5 py-3 bg-rose-950/80 hover:bg-rose-900 text-rose-200 font-semibold rounded-xl border border-rose-800/60 transition flex items-center justify-center gap-2"
+          >
+            <i class="fas fa-rotate-left"></i>
+            <span>Nuova Partita</span>
+          </button>
+
+          <button
+            onclick="openQRModal()"
+            class="px-5 py-3 bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 font-semibold rounded-xl border border-amber-500/40 transition flex items-center justify-center gap-2"
+          >
+            <i class="fas fa-qrcode"></i>
+            <span>QR Giocatori</span>
+          </button>
+        </div>
+      </aside>
+
+      <!-- SEZIONE CARTELLE: visibile solo in modalità giocatore -->
+      <section
+        id="cards-section"
+        class="hidden flex-1 min-w-0 overflow-y-auto p-4"
+      >
+        <div class="max-w-3xl mx-auto flex flex-col gap-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3
+              class="text-lg font-bold title-font text-rose-300 flex items-center gap-2"
+            >
+              <i class="fas fa-ticket-alt"></i> Le Tue Cartelle
+            </h3>
+
+            <!-- Selector quante cartelle -->
+            <div
+              class="flex items-center bg-slate-800 rounded-lg p-1 border border-slate-700"
+            >
+              <button
+                onclick="setCardCount(1)"
+                id="btn-card-1"
+                class="px-2 py-1 text-xs rounded-md font-bold transition"
+              >
+                1
+              </button>
+              <button
+                onclick="setCardCount(2)"
+                id="btn-card-2"
+                class="px-2 py-1 text-xs rounded-md font-bold transition"
+              >
+                2
+              </button>
+              <button
+                onclick="setCardCount(4)"
+                id="btn-card-4"
+                class="px-2 py-1 text-xs rounded-md font-bold transition"
+              >
+                4
+              </button>
+              <button
+                onclick="setCardCount(6)"
+                id="btn-card-6"
+                class="px-2 py-1 text-xs rounded-md font-bold transition"
+              >
+                6
+              </button>
+            </div>
+          </div>
+
+          <div class="flex justify-between items-center">
+            <span class="text-xs text-slate-400"
+              >Clicca sui numeri estratti per segnarli!</span
+            >
+            <button
+              onclick="confirmRigenera()"
+              class="text-xs text-amber-400 hover:text-amber-300 underline font-semibold"
+            >
+              Rigenera
+            </button>
+          </div>
+
+          <!-- Modal Conferma Rigenerazione Cartelle (solo modalità giocatore) -->
+          <div
+            id="rigenera-modal"
+            class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center hidden opacity-0 transition-opacity duration-200"
+          >
+            <div
+              class="bg-slate-900 border border-slate-800 rounded-2xl p-6 max-w-sm w-full mx-4 shadow-2xl text-center"
+            >
+              <div
+                class="w-12 h-12 rounded-full bg-rose-900/40 border border-rose-700 text-rose-400 flex items-center justify-center mx-auto text-xl mb-4"
+              >
+                <i class="fas fa-exclamation-triangle"></i>
+              </div>
+              <h3 class="text-lg font-bold text-slate-100 mb-2">
+                Creare una Nuova Cartella?
+              </h3>
+              <p class="text-sm text-slate-400 mb-6">
+                Tutti i numeri nella cartella verranno rigenerati.
+              </p>
+              <div class="flex gap-3">
+                <button
+                  onclick="closeRigeneraModal()"
+                  class="flex-1 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold rounded-xl text-sm transition"
+                >
+                  Annulla
+                </button>
+
+                <button
+                  onclick="generatePlayerCards(),closeRigeneraModal()"
+                  class="flex-1 py-2.5 bg-rose-600 hover:bg-rose-500 text-white font-semibold rounded-xl text-sm transition"
+                >
+                  Sì
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Container Cartelle -->
+          <div id="cards-container" class="space-y-5">
+            <!-- Generato via JS -->
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Modal Conferma Reset -->
+    <div
+      id="reset-modal"
+      class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center hidden opacity-0 transition-opacity duration-200"
+    >
+      <div
+        class="bg-slate-900 border border-slate-800 rounded-2xl p-6 max-w-sm w-full mx-4 shadow-2xl text-center"
+      >
+        <div
+          class="w-12 h-12 rounded-full bg-rose-900/40 border border-rose-700 text-rose-400 flex items-center justify-center mx-auto text-xl mb-4"
+        >
+          <i class="fas fa-exclamation-triangle"></i>
+        </div>
+        <h3 class="text-lg font-bold text-slate-100 mb-2">
+          Iniziare una Nuova Partita?
+        </h3>
+        <p class="text-sm text-slate-400 mb-6">
+          Tutti i numeri estratti verranno azzerati. Le tue cartelle attuali
+          verranno conservate.
+        </p>
+        <div class="flex gap-3">
+          <button
+            onclick="closeResetModal()"
+            class="flex-1 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold rounded-xl text-sm transition"
+          >
+            Annulla
+          </button>
+          <button
+            onclick="resetGame()"
+            class="flex-1 py-2.5 bg-rose-600 hover:bg-rose-500 text-white font-semibold rounded-xl text-sm transition"
+          >
+            Sì, Azzera
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL QR CODE PER GIOCATORI -->
+    <div
+      id="qr-modal"
+      class="fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 flex items-center justify-center hidden opacity-0 transition-opacity duration-200"
+    >
+      <div
+        class="bg-slate-900 border border-amber-500/30 rounded-2xl p-6 max-w-md w-full mx-4 shadow-2xl text-center flex flex-col items-center"
+      >
+        <div
+          class="w-12 h-12 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-400 flex items-center justify-center text-xl mb-3"
+        >
+          <i class="fas fa-qrcode"></i>
+        </div>
+        <h3 class="text-xl font-bold text-slate-100 mb-1 title-font">
+          Gioca dal tuo Smartphone
+        </h3>
+        <p class="text-xs text-slate-400 mb-4">
+          Scansiona questo QR Code con la fotocamera per aprire le cartelle sul
+          tuo telefono ed iniziare a giocare!
+        </p>
+
+        <!-- Contenitore QR Code -->
+        <div
+          class="p-4 bg-white rounded-xl shadow-xl border-4 border-amber-400/80 mb-4 inline-block"
+        >
+          <div
+            id="qrcode-canvas"
+            class="flex justify-center items-center min-w-[180px] min-h-[180px]"
+          ></div>
+        </div>
+
+        <!-- Link codificato nel QR + messaggi di errore -->
+        <div class="w-full mb-4 text-center">
+          <a
+            id="qr-link"
+            href="#"
+            target="_blank"
+            rel="noopener"
+            class="block text-[11px] text-amber-300 break-all underline hover:text-amber-200"
+          ></a>
+          <p
+            id="qr-error"
+            class="hidden mt-2 text-xs text-rose-300 bg-rose-950/50 border border-rose-800/60 rounded-lg px-3 py-2"
+          ></p>
+          <button
+            id="qr-copy-btn"
+            onclick="copyQRLink()"
+            class="mt-2 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-lg border border-slate-700 transition"
+          >
+            <i class="fas fa-copy mr-1"></i
+            ><span id="qr-copy-text">Copia link</span>
+          </button>
+        </div>
+
+        <!-- Campo per personalizzare l'URL del QR Code -->
+        <div class="w-full text-left mb-4">
+          <label
+            for="qr-url-input"
+            class="block text-xs font-semibold text-slate-300 mb-1"
+          >
+            Indirizzo Web o IP per Smartphone:
+          </label>
+          <div class="flex gap-2">
+            <input
+              type="url"
+              inputmode="url"
+              id="qr-url-input"
+              onkeydown="
+                if (event.key === 'Enter') {
+                  updateQRCode();
+                }
+              "
+              class="flex-1 bg-slate-800 text-slate-100 text-xs px-3 py-2 rounded-lg border border-slate-700 focus:outline-none focus:border-amber-400"
+              placeholder="es. http://192.168.1.15:8000 o link web"
+            />
+            <button
+              onclick="updateQRCode()"
+              class="px-3 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-lg transition"
+            >
+              Aggiorna QR
+            </button>
+          </div>
+          <p class="text-[10px] text-slate-400 mt-1">
+            <i class="fas fa-info-circle text-amber-400 mr-1"></i>Il QR usa già
+            l'indirizzo pubblico di questo sito. Modificalo solo se vuoi puntare
+            a un altro indirizzo (es. <code>http://192.168.1.15:8000</code>).
+          </p>
+        </div>
+
+        <button
+          onclick="closeQRModal()"
+          class="w-full py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold rounded-xl text-sm transition"
+        >
+          Chiudi
+        </button>
+      </div>
+    </div>
+
+    <!-- JAVASCRIPT LOGIC -->
+    <script>
+      // Stato del Gioco
+      let drawnNumbers = [];
+      let remainingNumbers = Array.from({ length: 90 }, (_, i) => i + 1);
+      let autoInterval = null;
+      let isAutoRunning = false;
+      let activeCardCount = 2; // Default 2 cartelle
+      let playerCards = [];
+      let qrcodeObj = null;
+
+      // Chiave in localStorage: serve a ritrovare la partita dopo un ricarico
+      const STORAGE_KEY = "tombola-partita";
+
+      // Il link aperto dal QR Code porta in "Modalità Giocatore"
+      const isPlayerMode = ["#player", "#cards-selection"].includes(
+        window.location.hash,
+      );
+
+      // Le cartelle di chi estrae e quelle dei giocatori restano separate
+      const CARDS_KEY = isPlayerMode
+        ? "tombola-cartelle-player"
+        : "tombola-cartelle";
+
+      // I numeri estratti vivono anche nel browser: se ricarichi la pagina
+      // li ritrovi, e si azzerano solo premendo "Nuova Partita"
+      function saveGame() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(drawnNumbers));
+        } catch (e) {
+          // memoria piena o disattivata: si continua a giocare normalmente
+        }
+      }
+
+      function loadGame() {
+        let salvati = [];
+        try {
+          salvati = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+        } catch (e) {
+          salvati = [];
+        }
+        drawnNumbers = Array.isArray(salvati)
+          ? salvati.filter((n) => Number.isInteger(n) && n >= 1 && n <= 90)
+          : [];
+        remainingNumbers = Array.from({ length: 90 }, (_, i) => i + 1).filter(
+          (n) => !drawnNumbers.includes(n),
+        );
+      }
+
+      // Salva cartelle e fagiolini: alla riapertura della pagina
+      // ritrovi le tue cartelle con i numeri già segnati
+      function saveCards() {
+        const marked = [];
+        document
+          .querySelectorAll("#cards-container .card-grid")
+          .forEach((grid) => {
+            const inCard = [];
+            grid.querySelectorAll(".card-cell.filled").forEach((cell) => {
+              if (cell.classList.contains("marked")) {
+                inCard.push(parseInt(cell.textContent, 10));
+              }
+            });
+            marked.push(inCard);
+          });
+        try {
+          localStorage.setItem(
+            CARDS_KEY,
+            JSON.stringify({
+              count: activeCardCount,
+              cards: playerCards,
+              marked: marked,
+            }),
+          );
+        } catch (e) {
+          // niente memoria: si continua a giocare lo stesso
+        }
+      }
+
+      function loadSavedCards() {
+        try {
+          const salvate = JSON.parse(localStorage.getItem(CARDS_KEY));
+          if (salvate && Array.isArray(salvate.cards) && salvate.cards.length) {
+            return salvate;
+          }
+        } catch (e) {
+          // dato rovinato: si riparte con cartelle nuove
+        }
+        return null;
+      }
+
+      // Inizializzazione all'avvio
+      document.addEventListener("DOMContentLoaded", () => {
+        loadGame();
+        buildBoard();
+        // Se avevi già delle cartelle salvate le riuso, altrimenti ne genero di nuove
+        const salvate = loadSavedCards();
+        if (salvate) {
+          activeCardCount = salvate.count || salvate.cards.length;
+          styleCardButtons(activeCardCount);
+          generatePlayerCards(salvate.cards, salvate.marked);
+        } else {
+          setCardCount(isPlayerMode ? 1 : 2);
+        }
+        updateUI();
+        updateHistoryUI();
+        showLastNumber();
+
+        if (isPlayerMode) {
+          enablePlayerMode();
+        }
+
+        // Chiudi i modali cliccando sullo sfondo
+        ["qr-modal", "reset-modal", "rigenera-modal"].forEach((id) => {
+          const el = document.getElementById(id);
+          el.addEventListener("click", (e) => {
+            if (e.target === el) {
+              if (id === "qr-modal") closeQRModal();
+              else if (id === "rigenera-modal") closeRigeneraModal();
+              else closeResetModal();
+            }
+          });
+        });
+      });
+
+      // Sul telefono mostra solo le cartelle (il tabellone resta sul PC/TV di chi estrae)
+      function enablePlayerMode() {
+        document.getElementById("host-section").classList.add("hidden");
+        document.getElementById("control-strip").classList.add("hidden");
+        document.getElementById("cards-section").classList.remove("hidden");
+      }
+
+      // ---------- QR Code ----------
+      function getDefaultPlayerUrl() {
+        if (window.location.protocol === "file:") {
+          return ""; // Un file locale non è raggiungibile dal telefono
+        }
+        return window.location.origin + window.location.pathname + "#player";
+      }
+
+      // Rende l'indirizzo leggibile dalla fotocamera: aggiunge http:// e l'hash giocatore
+      function normalizePlayerUrl(raw) {
+        let url = (raw || "").trim();
+        if (!url) return "";
+        if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(url)) {
+          url = "http://" + url;
+        }
+        try {
+          const parsed = new URL(url);
+          if (parsed.protocol === "file:") return "";
+          if (!parsed.hash) parsed.hash = "player";
+          return parsed.toString();
+        } catch (e) {
+          return "";
+        }
+      }
+
+      function openQRModal() {
+        const modal = document.getElementById("qr-modal");
+        const urlInput = document.getElementById("qr-url-input");
+
+        if (!urlInput.value) {
+          urlInput.value = getDefaultPlayerUrl();
+        }
+
+        modal.classList.remove("hidden");
+        setTimeout(() => {
+          modal.classList.remove("opacity-0");
+        }, 10);
+
+        renderQRCode(urlInput.value);
+      }
+
+      function showQRError(message) {
+        const errorBox = document.getElementById("qr-error");
+        errorBox.textContent = message;
+        errorBox.classList.remove("hidden");
+      }
+
+      function renderQRCode(url) {
+        const qrcodeContainer = document.getElementById("qrcode-canvas");
+        const link = document.getElementById("qr-link");
+        const errorBox = document.getElementById("qr-error");
+        const copyBtn = document.getElementById("qr-copy-btn");
+
+        qrcodeContainer.innerHTML = "";
+        errorBox.classList.add("hidden");
+        link.textContent = "";
+        link.removeAttribute("href");
+        copyBtn.classList.add("hidden");
+        qrcodeObj = null;
+
+        const targetUrl = normalizePlayerUrl(url);
+
+        if (!targetUrl) {
+          qrcodeContainer.innerHTML =
+            '<i class="fas fa-qrcode text-6xl text-slate-300"></i>';
+          showQRError(
+            window.location.protocol === "file:" && !url
+              ? "Stai aprendo la pagina come file locale: il telefono non può raggiungerla. Apri il sito pubblicato online oppure inserisci qui sotto l'indirizzo IP del PC."
+              : "Indirizzo non valido. Inserisci un link completo, ad esempio https://tuosito.netlify.app",
+          );
+          return;
+        }
+
+        if (typeof QRCode === "undefined") {
+          showQRError(
+            "Impossibile caricare il generatore di QR Code. Ricarica la pagina e riprova.",
+          );
+          return;
+        }
+
+        // Prova prima con correzione d'errore alta, poi scende se il testo è troppo lungo
+        const levels = [
+          QRCode.CorrectLevel.H,
+          QRCode.CorrectLevel.Q,
+          QRCode.CorrectLevel.M,
+          QRCode.CorrectLevel.L,
+        ];
+        for (const level of levels) {
+          try {
+            qrcodeContainer.innerHTML = "";
+            qrcodeObj = new QRCode(qrcodeContainer, {
+              text: targetUrl,
+              width: 200,
+              height: 200,
+              colorDark: "#000000",
+              colorLight: "#ffffff",
+              correctLevel: level,
+            });
+            break;
+          } catch (e) {
+            qrcodeObj = null;
+          }
+        }
+
+        if (!qrcodeObj) {
+          qrcodeContainer.innerHTML =
+            '<i class="fas fa-qrcode text-6xl text-slate-300"></i>';
+          showQRError(
+            "Il link è troppo lungo per essere trasformato in QR Code. Prova con un indirizzo più corto.",
+          );
+          return;
+        }
+
+        link.textContent = targetUrl;
+        link.href = targetUrl;
+        copyBtn.classList.remove("hidden");
+        document.getElementById("qr-copy-text").textContent = "Copia link";
+      }
+
+      function updateQRCode() {
+        const urlInput = document.getElementById("qr-url-input");
+        renderQRCode(urlInput.value);
+      }
+
+      async function copyQRLink() {
+        const link = document.getElementById("qr-link").href;
+        if (!link) return;
+        const label = document.getElementById("qr-copy-text");
+        try {
+          await navigator.clipboard.writeText(link);
+          label.textContent = "Copiato!";
+        } catch (e) {
+          window.prompt("Copia questo link:", link);
+        }
+      }
+
+      function closeQRModal() {
+        const modal = document.getElementById("qr-modal");
+        modal.classList.add("opacity-0");
+        setTimeout(() => {
+          modal.classList.add("hidden");
+        }, 200);
+      }
+
+      // 1. Costruzione Grafica del Tabellone (1-90)
+      function buildBoard() {
+        const board = document.getElementById("board");
+        board.innerHTML = "";
+        for (let n = 1; n <= 90; n++) {
+          const cell = document.createElement("div");
+          cell.id = `board-num-${n}`;
+          cell.className =
+            "num-cell flex items-center justify-center rounded-lg bg-slate-800/80 border border-slate-700 text-slate-300 font-bold text-base md:text-xl lg:text-2xl";
+          cell.textContent = n;
+          if (drawnNumbers.includes(n)) {
+            cell.classList.add("drawn");
+          }
+          board.appendChild(cell);
+        }
+        highlightLastDrawn();
+      }
+
+      function highlightLastDrawn() {
+        document
+          .querySelectorAll(".num-cell.last-drawn")
+          .forEach((c) => c.classList.remove("last-drawn"));
+        const last = drawnNumbers[drawnNumbers.length - 1];
+        if (last) {
+          const cell = document.getElementById(`board-num-${last}`);
+          if (cell) cell.classList.add("last-drawn");
+        }
+      }
+
+      // 2. Estrazione di un numero
+      function drawNumber() {
+        if (remainingNumbers.length === 0) {
+          stopAutoDraw();
+          return;
+        }
+
+        const index = Math.floor(Math.random() * remainingNumbers.length);
+        const num = remainingNumbers.splice(index, 1)[0];
+        drawnNumbers.push(num);
+
+        document.getElementById("current-number").textContent = num;
+
+        const display = document.getElementById("big-number-display");
+        display.classList.add("scale-110");
+        setTimeout(() => display.classList.remove("scale-110"), 250);
+
+        const cell = document.getElementById(`board-num-${num}`);
+        if (cell) cell.classList.add("drawn");
+        highlightLastDrawn();
+
+        // Evidenzia il numero sulle cartelle
+        document.querySelectorAll(`.card-cell-num-${num}`).forEach((c) => {
+          c.classList.add("ring-2", "ring-amber-400");
+        });
+
+        updateHistoryUI();
+        updateUI();
+        saveGame();
+
+        if (remainingNumbers.length === 0) {
+          stopAutoDraw();
+        }
+      }
+
+      // 3. Estrazione Automatica
+      function toggleAutoDraw() {
+        if (isAutoRunning) {
+          stopAutoDraw();
+        } else {
+          startAutoDraw();
+        }
+      }
+
+      function startAutoDraw() {
+        if (remainingNumbers.length === 0) return;
+        isAutoRunning = true;
+        const speed =
+          parseInt(document.getElementById("auto-speed").value, 10) || 3000;
+        drawNumber();
+        autoInterval = setInterval(drawNumber, speed);
+        document.getElementById("auto-icon").className =
+          "fas fa-pause text-amber-400";
+        document.getElementById("auto-text").textContent = "Pausa";
+      }
+
+      function stopAutoDraw() {
+        isAutoRunning = false;
+        if (autoInterval) {
+          clearInterval(autoInterval);
+          autoInterval = null;
+        }
+        document.getElementById("auto-icon").className =
+          "fas fa-play text-emerald-400";
+        document.getElementById("auto-text").textContent = "Auto";
+      }
+
+      document.addEventListener("DOMContentLoaded", () => {
+        document.getElementById("auto-speed").addEventListener("change", () => {
+          if (isAutoRunning) {
+            stopAutoDraw();
+            startAutoDraw();
+          }
+        });
+      });
+
+      // 4. Aggiornamento interfaccia
+      function updateUI() {
+        document.getElementById("drawn-count").textContent =
+          drawnNumbers.length;
+        document.getElementById("remaining-count").textContent =
+          remainingNumbers.length;
+
+        const drawBtn = document.getElementById("draw-btn");
+        const finished = remainingNumbers.length === 0;
+        drawBtn.disabled = finished;
+        drawBtn.classList.toggle("opacity-50", finished);
+        drawBtn.classList.toggle("cursor-not-allowed", finished);
+      }
+
+      function updateHistoryUI() {
+        const list = document.getElementById("history-list");
+        list.innerHTML = "";
+        if (drawnNumbers.length === 0) {
+          list.innerHTML =
+            '<span class="text-xs text-slate-500 italic">Nessun numero ancora estratto</span>';
+          return;
+        }
+        drawnNumbers
+          .slice(-10)
+          .reverse()
+          .forEach((n, i) => {
+            const chip = document.createElement("span");
+            chip.className =
+              i === 0
+                ? "flex-shrink-0 w-11 h-11 rounded-full bg-amber-500 text-slate-950 font-extrabold flex items-center justify-center shadow-lg"
+                : "flex-shrink-0 w-9 h-9 rounded-full bg-slate-800 border border-slate-700 text-slate-200 font-bold text-sm flex items-center justify-center";
+            chip.textContent = n;
+            list.appendChild(chip);
+          });
+      }
+
+      // Alla riapertura della pagina rimette in evidenza l'ultimo numero uscito
+      function showLastNumber() {
+        const last = drawnNumbers[drawnNumbers.length - 1];
+        if (!last) return;
+        document.getElementById("current-number").textContent = last;
+      }
+
+      // Genera una cartella valida: 3 righe x 9 colonne, 5 numeri per riga,
+      // colonna 1 = 1-9, colonna 2 = 10-19 ... colonna 9 = 80-90
+      function generateValidTombolaCard() {
+        let rows;
+        // Sceglie 5 colonne per riga finché ogni colonna ha almeno un numero
+        do {
+          rows = [0, 1, 2].map(() => {
+            const cols = [0, 1, 2, 3, 4, 5, 6, 7, 8];
+            for (let i = cols.length - 1; i > 0; i--) {
+              const j = Math.floor(Math.random() * (i + 1));
+              [cols[i], cols[j]] = [cols[j], cols[i]];
+            }
+            return cols.slice(0, 5);
+          });
+        } while (
+          ![0, 1, 2, 3, 4, 5, 6, 7, 8].every((c) =>
+            rows.some((r) => r.includes(c)),
+          )
+        );
+
+        const card = [0, 1, 2].map(() => Array(9).fill(0));
+
+        for (let c = 0; c < 9; c++) {
+          const min = c === 0 ? 1 : c * 10;
+          const max = c === 8 ? 90 : c * 10 + 9;
+          const pool = [];
+          for (let n = min; n <= max; n++) pool.push(n);
+
+          const rowsInCol = [0, 1, 2].filter((r) => rows[r].includes(c));
+          const picked = [];
+          while (picked.length < rowsInCol.length) {
+            const idx = Math.floor(Math.random() * pool.length);
+            picked.push(pool.splice(idx, 1)[0]);
+          }
+          picked.sort((a, b) => a - b);
+          rowsInCol.forEach((r, i) => {
+            card[r][c] = picked[i];
+          });
+        }
+
+        return card;
+      }
+
+      // Imposta numero di cartelle e le genera
+      function setCardCount(count) {
+        activeCardCount = count;
+        styleCardButtons(count);
+        generatePlayerCards();
+      }
+
+      // Colora il pulsante del numero di cartelle attivo
+      function styleCardButtons(count) {
+        [1, 2, 4, 6].forEach((n) => {
+          const btn = document.getElementById(`btn-card-${n}`);
+          if (btn) {
+            if (n === count) {
+              btn.className =
+                "px-2 py-1 text-xs rounded-md font-bold bg-rose-600 text-white shadow";
+            } else {
+              btn.className =
+                "px-2 py-1 text-xs rounded-md font-bold text-slate-400 hover:text-slate-200";
+            }
+          }
+        });
+      }
+
+      // Genera le cartelle e le disegna nel DOM.
+      // Se ricevo delle cartelle già salvate le riuso, altrimenti ne pesco di nuove.
+      function generatePlayerCards(cardsData, markedData) {
+        playerCards =
+          cardsData && cardsData.length
+            ? cardsData
+            : Array.from({ length: activeCardCount }, () =>
+                generateValidTombolaCard(),
+              );
+
+        const container = document.getElementById("cards-container");
+        container.innerHTML = "";
+
+        playerCards.forEach((cardData, i) => {
+          const segnati = (markedData && markedData[i]) || [];
+
+          const cardWrapper = document.createElement("div");
+          cardWrapper.className =
+            "bg-slate-950/60 p-3 rounded-xl border border-slate-800 shadow-lg";
+
+          const cardHeader = document.createElement("div");
+          cardHeader.className = "flex justify-between items-center mb-2 px-1";
+          cardHeader.innerHTML = `
+                    <span class="text-xs font-bold text-amber-400 tracking-wider uppercase">Cartella #${i + 1}</span>
+                    <span class="text-[10px] text-slate-500">Tombola Italiana</span>
+                `;
+          cardWrapper.appendChild(cardHeader);
+
+          const cardGrid = document.createElement("div");
+          cardGrid.className = "card-grid";
+
+          // Popola la griglia 3x9
+          for (let r = 0; r < 3; r++) {
+            for (let c = 0; c < 9; c++) {
+              const val = cardData[r][c];
+              const cell = document.createElement("div");
+
+              if (val !== 0) {
+                cell.className = `card-cell filled card-cell-num-${val}`;
+                cell.textContent = val;
+
+                // Se il numero è già stato estratto in precedenza, mantieni l'evidenziazione
+                if (drawnNumbers.includes(val)) {
+                  cell.classList.add("ring-2", "ring-amber-400");
+                }
+
+                // Il fagiolino torna dove l'avevi lasciato
+                if (segnati.includes(val)) {
+                  cell.classList.add("marked");
+                }
+
+                // Click per mettere/togliere il fagiolino
+                cell.onclick = () => {
+                  cell.classList.toggle("marked");
+                  saveCards();
+                };
+              } else {
+                cell.className = "card-cell empty";
+              }
+
+              cardGrid.appendChild(cell);
+            }
+          }
+
+          cardWrapper.appendChild(cardGrid);
+          container.appendChild(cardWrapper);
+        });
+
+        saveCards();
+      }
+
+      // 6. Reset e Nuova Partita
+      function confirmReset() { 
+        document.getElementById("reset-modal").classList.remove("hidden");
+        setTimeout(() => {
+          document.getElementById("reset-modal").classList.remove("opacity-0");
+        }, 10);
+      }
+
+      function closeResetModal() {
+        document.getElementById("reset-modal").classList.add("opacity-0");
+        setTimeout(() => {
+          document.getElementById("reset-modal").classList.add("hidden");
+        }, 200);
+      }
+
+      // Conferma rigenerazione delle cartelle (solo modalità giocatore)
+      function confirmRigenera() {
+        document.getElementById("rigenera-modal").classList.remove("hidden");
+        setTimeout(() => {
+          document.getElementById("rigenera-modal").classList.remove("opacity-0");
+        }, 10);
+      }
+
+      function closeRigeneraModal() {
+        document.getElementById("rigenera-modal").classList.add("opacity-0");
+        setTimeout(() => {
+          document.getElementById("rigenera-modal").classList.add("hidden");
+        }, 200);
+      }
+
+      function resetGame() {
+        stopAutoDraw();
+        drawnNumbers = [];
+        remainingNumbers = Array.from({ length: 90 }, (_, i) => i + 1);
+        saveGame();
+
+        // Reset UI
+        document.getElementById("current-number").textContent = "--";
+
+        buildBoard();
+        updateHistoryUI();
+        updateUI();
+
+        // Rimuovi evidenziatori dalle cartelle esistenti senza cambiarne i numeri
+        document.querySelectorAll(".card-cell").forEach((cell) => {
+          cell.classList.remove("marked", "ring-2", "ring-amber-400");
+        });
+        saveCards();
+
+        closeResetModal();
+      }
+    </script>
+  </body>
+</html>
